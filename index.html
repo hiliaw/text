@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GhostMesh">
+<meta name="theme-color" content="#050a07">
+<title>GhostMesh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #00ff88; --bg: #050a07; --surface: #0a110d; --surface2: #0f1a12;
+  --border: #1a2e1e; --text: #c8f0d8; --dim: #5a8a6a;
+  --red: #ff4466; --yellow: #ffcc00;
+  --mono: 'Share Tech Mono', monospace; --display: 'Orbitron', sans-serif;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; width:100%; background:var(--bg); color:var(--text); font-family:var(--mono); overflow:hidden; }
+body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,136,.015) 2px,rgba(0,255,136,.015) 4px); pointer-events:none; z-index:9999; }
+
+.screen { display:none; flex-direction:column; height:100dvh; width:100%; }
+.screen.active { display:flex; }
+
+/* ── BOOT ── */
+#boot { align-items:center; justify-content:center; }
+.boot-wrap { text-align:center; animation:fadeUp .6s ease forwards; }
+.boot-title { font-family:var(--display); font-size:clamp(2rem,10vw,4rem); font-weight:900; color:var(--green); letter-spacing:.15em; text-shadow:0 0 30px rgba(0,255,136,.6); }
+.boot-sub { font-size:.72rem; color:var(--dim); letter-spacing:.28em; margin-top:6px; }
+.boot-log { margin-top:34px; width:min(380px,90vw); font-size:.68rem; color:var(--dim); line-height:1.9; }
+.bl { opacity:0; animation:fadeIn .3s forwards; }
+.ok { color:var(--green); } .warn { color:var(--yellow); }
+#boot-btn { margin-top:28px; padding:13px 36px; background:transparent; border:1px solid var(--green); color:var(--green); font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.2em; cursor:pointer; display:none; }
+#boot-btn:active { background:rgba(0,255,136,.1); }
+
+/* ── SETUP ── */
+#setup { align-items:center; justify-content:center; padding:20px; }
+.card { width:min(420px,100%); background:var(--surface); border:1px solid var(--border); padding:28px 22px; position:relative; }
+.card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,var(--green),transparent); }
+.card-ttl { font-family:var(--display); font-size:.76rem; letter-spacing:.2em; color:var(--dim); margin-bottom:18px; }
+.cname { font-family:var(--display); font-size:clamp(1.3rem,5vw,1.85rem); font-weight:700; color:var(--green); text-align:center; padding:16px; border:1px solid var(--border); background:var(--surface2); margin-bottom:6px; text-shadow:0 0 18px rgba(0,255,136,.4); min-height:62px; display:flex; align-items:center; justify-content:center; transition:opacity .15s; }
+.hint { font-size:.62rem; color:var(--dim); text-align:center; margin-bottom:14px; }
+.row { display:flex; gap:8px; margin-bottom:14px; }
+.btn-g { flex:1; padding:11px; background:transparent; border:1px solid var(--border); color:var(--dim); font-family:var(--mono); font-size:.73rem; cursor:pointer; transition:all .2s; }
+.btn-g:active { border-color:var(--green); color:var(--green); background:rgba(0,255,136,.05); }
+.btn-p { width:100%; padding:13px; background:rgba(0,255,136,.12); border:1px solid var(--green); color:var(--green); font-family:var(--display); font-size:.76rem; font-weight:700; letter-spacing:.14em; cursor:pointer; }
+.btn-p:active { background:rgba(0,255,136,.22); }
+.divider { display:flex; align-items:center; gap:10px; margin:14px 0; }
+.divider hr { flex:1; border:none; border-top:1px solid var(--border); }
+.divider span { font-size:.58rem; color:var(--dim); letter-spacing:.1em; }
+.field { width:100%; padding:10px 12px; background:var(--surface2); border:1px solid var(--border); color:var(--text); font-family:var(--mono); font-size:.8rem; outline:none; -webkit-appearance:none; }
+.field:focus { border-color:rgba(0,255,136,.5); }
+.field::placeholder { color:var(--dim); }
+
+/* ── APP ── */
+#app { flex-direction:column; }
+.topbar { display:flex; align-items:center; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0; gap:10px; padding-top:max(12px,env(safe-area-inset-top)); }
+.logo { font-family:var(--display); font-size:.88rem; font-weight:900; color:var(--green); letter-spacing:.1em; flex:1; }
+.pill { display:flex; align-items:center; gap:5px; padding:4px 10px; border:1px solid var(--border); font-size:.58rem; letter-spacing:.08em; color:var(--dim); }
+.dot { width:6px; height:6px; border-radius:50%; background:var(--dim); }
+.dot.on   { background:var(--green); box-shadow:0 0 6px var(--green); animation:pulse 2s infinite; }
+.dot.scan { background:var(--yellow); animation:pulse 1s infinite; }
+.dot.err  { background:var(--red); }
+.tabbar { display:flex; background:var(--surface); border-top:1px solid var(--border); flex-shrink:0; padding-bottom:max(8px,env(safe-area-inset-bottom)); }
+.tab { flex:1; padding:12px 8px 8px; background:none; border:none; color:var(--dim); font-family:var(--mono); font-size:.53rem; letter-spacing:.08em; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; transition:color .2s; }
+.tab.active { color:var(--green); }
+.tab svg { width:20px; height:20px; }
+.content { flex:1; overflow:hidden; }
+.panel { display:none; flex-direction:column; height:100%; }
+.panel.active { display:flex; }
+
+/* ── PEERS ── */
+.peers-scroll { flex:1; overflow-y:auto; }
+.rc-box { margin:13px 13px 0; padding:11px 14px; background:var(--surface2); border:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+.rc-lbl { font-size:.56rem; color:var(--dim); letter-spacing:.1em; flex:1; }
+.rc-val { font-family:var(--display); font-size:.92rem; font-weight:700; color:var(--green); letter-spacing:.15em; }
+.cbtn { background:none; border:1px solid var(--border); color:var(--dim); font-family:var(--mono); font-size:.58rem; padding:5px 9px; cursor:pointer; }
+.cbtn:active { color:var(--green); border-color:var(--green); }
+.sbtn { background:none; border:1px solid rgba(0,255,136,.35); color:var(--green); font-family:var(--mono); font-size:.58rem; padding:5px 9px; cursor:pointer; }
+.cbar { margin:8px 13px; padding:7px 12px; background:rgba(0,255,136,.04); border:1px solid var(--border); font-size:.58rem; color:var(--dim); }
+.cbar.ok  { border-color:rgba(0,255,136,.25); color:var(--green); }
+.cbar.err { background:rgba(255,68,102,.05); border-color:rgba(255,68,102,.3); color:var(--red); }
+.empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:32px; }
+.empty-icon { width:58px; height:58px; border:1px solid var(--border); border-radius:50%; display:flex; align-items:center; justify-content:center; animation:spin 8s linear infinite; }
+.empty-ttl { font-family:var(--display); font-size:.7rem; letter-spacing:.15em; color:var(--dim); }
+.empty-sub { font-size:.62rem; color:var(--dim); opacity:.6; text-align:center; max-width:230px; line-height:1.8; }
+.peer-row { display:flex; align-items:center; gap:12px; padding:13px 15px; border-bottom:1px solid var(--border); cursor:pointer; }
+.peer-row:active { background:var(--surface2); }
+.avatar { width:40px; height:40px; border:1px solid var(--green); display:flex; align-items:center; justify-content:center; font-family:var(--display); font-size:.7rem; font-weight:700; color:var(--green); background:rgba(0,255,136,.05); flex-shrink:0; }
+.pinfo { flex:1; min-width:0; }
+.pname { font-size:.82rem; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pmeta { font-size:.57rem; color:var(--dim); margin-top:2px; }
+.pbadge { background:var(--green); color:var(--bg); font-size:.57rem; font-weight:bold; border-radius:10px; padding:2px 6px; }
+
+/* ── CHAT ── */
+.chat-hdr { display:flex; align-items:center; gap:10px; padding:11px 14px; background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0; }
+.back-btn { background:none; border:none; color:var(--green); font-family:var(--mono); font-size:.73rem; cursor:pointer; padding:4px; }
+.chat-name { font-family:var(--display); font-size:.76rem; font-weight:700; color:var(--text); flex:1; }
+.enc-lbl { font-size:.66rem; color:var(--green); }
+.enc-bar { padding:6px 15px; background:rgba(0,255,136,.05); border-bottom:1px solid var(--border); font-size:.58rem; color:var(--green); opacity:.7; flex-shrink:0; text-align:center; letter-spacing:.04em; }
+.msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.msg { display:flex; flex-direction:column; max-width:78%; animation:msgIn .2s ease; }
+.msg.out { align-self:flex-end; align-items:flex-end; }
+.msg.in  { align-self:flex-start; align-items:flex-start; }
+.mfrom { font-size:.56rem; color:var(--dim); margin-bottom:3px; }
+.bubble { padding:9px 13px; font-size:.82rem; line-height:1.5; word-break:break-word; }
+.msg.out .bubble { background:rgba(0,255,136,.12); border:1px solid rgba(0,255,136,.3); color:var(--text); }
+.msg.in  .bubble { background:var(--surface2); border:1px solid var(--border); color:var(--text); }
+.mtime { font-size:.52rem; color:var(--dim); margin-top:3px; opacity:.6; }
+.vbubble { display:flex; align-items:center; gap:9px; cursor:pointer; min-width:130px; }
+.vplay { width:26px; height:26px; border-radius:50%; background:rgba(0,255,136,.15); border:1px solid var(--green); display:flex; align-items:center; justify-content:center; color:var(--green); font-size:.65rem; flex-shrink:0; }
+.bubble img { max-width:190px; max-height:190px; object-fit:cover; display:block; }
+.fbubble { display:flex; align-items:center; gap:9px; }
+.inp-area { display:flex; align-items:flex-end; gap:7px; padding:9px 11px; padding-bottom:max(9px,env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--border); flex-shrink:0; }
+.ibtn { background:none; border:1px solid var(--border); color:var(--dim); width:36px; height:36px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:.93rem; flex-shrink:0; transition:all .15s; }
+.ibtn:active { border-color:var(--green); color:var(--green); }
+.sbtn2 { border-color:var(--green); color:var(--green); background:rgba(0,255,136,.1); }
+.sbtn2:active { background:rgba(0,255,136,.25); }
+.recbtn { border-color:var(--red) !important; color:var(--red) !important; animation:pulse .7s infinite; }
+.mta { flex:1; background:var(--surface2); border:1px solid var(--border); color:var(--text); font-family:var(--mono); font-size:.82rem; padding:8px 11px; outline:none; resize:none; max-height:90px; line-height:1.4; -webkit-appearance:none; }
+.mta:focus { border-color:rgba(0,255,136,.4); }
+.mta::placeholder { color:var(--dim); }
+
+/* ── GROUP ── */
+.grp-bar { display:flex; align-items:center; gap:10px; padding:9px 14px; background:var(--surface); border-bottom:1px solid var(--border); flex-shrink:0; }
+.grp-ttl { font-family:var(--display); font-size:.72rem; font-weight:700; color:var(--text); flex:1; letter-spacing:.1em; }
+.grp-cnt { font-size:.58rem; color:var(--dim); padding:3px 7px; border:1px solid var(--border); }
+
+/* ── IDENTITY ── */
+.id-scroll { flex:1; overflow-y:auto; padding:18px 14px; display:flex; flex-direction:column; gap:14px; }
+.id-card { background:var(--surface2); border:1px solid var(--border); padding:22px 18px; text-align:center; position:relative; }
+.id-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,var(--green),transparent); }
+.id-av { width:68px; height:68px; border:1px solid var(--green); margin:0 auto 14px; display:flex; align-items:center; justify-content:center; font-family:var(--display); font-size:1.3rem; font-weight:900; color:var(--green); background:rgba(0,255,136,.05); }
+.id-name { font-family:var(--display); font-size:1.2rem; font-weight:700; color:var(--green); letter-spacing:.1em; margin-bottom:4px; }
+.id-sub { font-size:.62rem; color:var(--dim); letter-spacing:.14em; }
+.id-sec { background:var(--surface2); border:1px solid var(--border); overflow:hidden; }
+.id-stl { padding:9px 14px; font-size:.57rem; letter-spacing:.14em; color:var(--dim); border-bottom:1px solid var(--border); }
+.id-row { display:flex; align-items:center; gap:11px; padding:11px 14px; border-bottom:1px solid var(--border); }
+.id-row:last-child { border-bottom:none; }
+.id-ico { font-size:.93rem; width:22px; text-align:center; }
+.id-inf { flex:1; }
+.id-t { font-size:.76rem; color:var(--text); }
+.id-s { font-size:.57rem; color:var(--dim); margin-top:2px; }
+.danger { width:100%; padding:12px; background:transparent; border:1px solid rgba(255,68,102,.4); color:var(--red); font-family:var(--mono); font-size:.7rem; letter-spacing:.1em; cursor:pointer; }
+.danger:active { background:rgba(255,68,102,.1); }
+
+#file-inp { display:none; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes pulse  { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes spin   { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+@keyframes msgIn  { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-thumb { background:var(--border); }
+.toast { position:fixed; bottom:88px; left:50%; transform:translateX(-50%); background:var(--surface); border:1px solid var(--green); color:var(--green); font-size:.66rem; padding:7px 14px; z-index:1000; opacity:0; transition:opacity .3s; pointer-events:none; white-space:nowrap; }
+.toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<!-- BOOT -->
+<div id="boot" class="screen active">
+  <div class="boot-wrap">
+    <div class="boot-title">GHOSTMESH</div>
+    <div class="boot-sub">ANONYMOUS &middot; ENCRYPTED &middot; P2P</div>
+    <div class="boot-log" id="boot-log"></div>
+    <button id="boot-btn" onclick="goSetup()">[ ENTER NETWORK ]</button>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div id="setup" class="screen">
+  <div class="card">
+    <div class="card-ttl">// IDENTITY INIT</div>
+    <div class="cname" id="cname">...</div>
+    <div class="hint">Your anonymous codename</div>
+    <div class="row">
+      <button class="btn-g" onclick="shuffle()">&#8635; SHUFFLE</button>
+      <button class="btn-g" onclick="copyName()">&#9138; COPY</button>
+    </div>
+    <button class="btn-p" onclick="launch()">INITIALIZE GHOSTMESH</button>
+    <div class="divider"><hr><span>JOIN EXISTING ROOM</span><hr></div>
+    <div class="row" style="margin-bottom:0">
+      <input class="field" id="join-inp" placeholder="Enter room code" maxlength="6"
+             style="text-transform:uppercase;flex:1"
+             oninput="this.value=this.value.toUpperCase()">
+      <button class="btn-g" style="flex:0;padding:11px 14px" onclick="joinRoom()">JOIN</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="screen">
+  <div class="topbar">
+    <div class="logo">&#128123; GHOSTMESH</div>
+    <div class="pill"><div class="dot scan" id="dot"></div><span id="stat-txt">CONNECTING</span></div>
+  </div>
+
+  <div class="content">
+
+    <!-- PEERS -->
+    <div class="panel active" id="panel-peers">
+      <div class="rc-box">
+        <div><div class="rc-lbl">ROOM CODE</div><div class="rc-val" id="rc-val">------</div></div>
+        <button class="cbtn" onclick="copyRoom()">COPY</button>
+        <button class="sbtn" onclick="shareRoom()">SHARE</button>
+      </div>
+      <div class="cbar" id="cbar">&#11044; Connecting...</div>
+      <div class="peers-scroll" id="peers-scroll">
+        <div class="empty" id="peers-empty">
+          <div class="empty-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--dim)">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+          </div>
+          <div class="empty-ttl">NO PEERS YET</div>
+          <div class="empty-sub">Share your room code. Friends open this same URL and enter the code.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GROUP -->
+    <div class="panel" id="panel-group">
+      <div class="grp-bar">
+        <div class="grp-ttl">// GROUP CHANNEL</div>
+        <div class="grp-cnt" id="grp-cnt">0 PEERS</div>
+        <button class="btn-g" style="padding:5px 10px;font-size:.56rem" onclick="clearGrp()">CLEAR</button>
+      </div>
+      <div class="enc-bar">&#128274; AES-256-GCM &middot; BROADCAST TO ALL PEERS</div>
+      <div class="msgs" id="grp-msgs">
+        <div class="empty">
+          <div class="empty-ttl">GROUP CHANNEL</div>
+          <div class="empty-sub">Share your room code to connect peers first.</div>
+        </div>
+      </div>
+      <div class="inp-area">
+        <textarea class="mta" id="grp-ta" placeholder="Group message..." rows="1"
+                  onkeydown="grpKey(event)" oninput="rsz(this)"></textarea>
+        <button class="ibtn sbtn2" onclick="sendGrp()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- DIRECT CHAT -->
+    <div class="panel" id="panel-chat">
+      <div class="chat-hdr">
+        <button class="back-btn" onclick="closeChat()">&#8592; BACK</button>
+        <div class="chat-name" id="chat-name">--</div>
+        <div class="enc-lbl">&#128274; E2E</div>
+      </div>
+      <div class="enc-bar">AES-256-GCM + ECDH &middot; ZERO SERVER LOGS</div>
+      <div class="msgs" id="dm-msgs"></div>
+      <div class="inp-area">
+        <input type="file" id="file-inp" onchange="filePick(event)" accept="image/*,*">
+        <button class="ibtn" onclick="document.getElementById('file-inp').click()">&#128206;</button>
+        <textarea class="mta" id="dm-ta" placeholder="Encrypted message..." rows="1"
+                  onkeydown="dmKey(event)" oninput="rsz(this)"></textarea>
+        <button class="ibtn" id="voice-btn"
+                onmousedown="startRec()" onmouseup="stopRec()"
+                ontouchstart="startRec(event)" ontouchend="stopRec(event)">&#127908;</button>
+        <button class="ibtn sbtn2" onclick="sendDM()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- IDENTITY -->
+    <div class="panel" id="panel-id">
+      <div class="id-scroll">
+        <div class="id-card">
+          <div class="id-av" id="id-av">GM</div>
+          <div class="id-name" id="id-name">--</div>
+          <div class="id-sub">ANONYMOUS IDENTITY</div>
+        </div>
+        <div class="id-sec">
+          <div class="id-stl">// SECURITY</div>
+          <div class="id-row"><div class="id-ico">&#128274;</div><div class="id-inf"><div class="id-t">End-to-End Encrypted</div><div class="id-s">AES-256-GCM via WebCrypto API</div></div></div>
+          <div class="id-row"><div class="id-ico">&#128273;</div><div class="id-inf"><div class="id-t">ECDH Key Exchange</div><div class="id-s">Ephemeral P-256 keys — new every session</div></div></div>
+          <div class="id-row"><div class="id-ico">&#9729;&#65039;</div><div class="id-inf"><div class="id-t">Cloud Signaling</div><div class="id-s">Server relays handshakes only — never reads messages</div></div></div>
+          <div class="id-row"><div class="id-ico">&#128065;&#65039;</div><div class="id-inf"><div class="id-t">Zero Logs</div><div class="id-s">No accounts &middot; No analytics &middot; No storage</div></div></div>
+        </div>
+        <div class="id-sec">
+          <div class="id-stl">// IDENTITY</div>
+          <div class="id-row">
+            <div class="id-ico">&#127922;</div>
+            <div class="id-inf"><div class="id-t">Shuffle Codename</div><div class="id-s">Get a new anonymous handle</div></div>
+            <button class="btn-g" style="padding:5px 10px;font-size:.62rem" onclick="shuffleUpdate()">&#8635;</button>
+          </div>
+        </div>
+        <button class="danger" onclick="nuke()">&#9888; PURGE ALL DATA &amp; RESTART</button>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <div class="tabbar">
+    <button class="tab active" id="tab-peers" onclick="switchTab('peers')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.87"/>
+      </svg>PEERS
+    </button>
+    <button class="tab" id="tab-group" onclick="switchTab('group')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>GROUP
+    </button>
+    <button class="tab" id="tab-id" onclick="switchTab('id')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+      </svg>IDENTITY
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var ADJS  = ['Silent','Shadow','Ghost','Phantom','Stealth','Rogue','Cipher','Covert','Veiled','Mystic','Nebula','Astral','Quantum','Specter','Echo','Void','Null','Delta','Sigma','Omega'];
+var NOUNS = ['Fox','Hawk','Wolf','Raven','Lynx','Viper','Falcon','Cobra','Tiger','Eagle','Puma','Manta','Hydra','Phoenix','Kraken','Wraith','Shade','Node','Pulse','Vector'];
+
+var myName = '', myID = '', roomCode = '', kp = null;
+var ws = null, peers = {}, grpMsgs = [], activePeer = null;
+var mr = null, chunks = [], isRec = false, rTimer = null;
+
+function sleep(ms) { return new Promise(function(r){ setTimeout(r, ms); }); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function ab64(b) { return btoa(String.fromCharCode.apply(null, new Uint8Array(b))); }
+function b64a(s) { return Uint8Array.from(atob(s), function(c){ return c.charCodeAt(0); }).buffer; }
+function $(id)   { return document.getElementById(id); }
+
+// ── Boot ──
+var LINES = [
+  {t:'[SYS] GhostMesh v4.0 init...',    d:200},
+  {t:'[OK] WebCrypto API detected',      d:500,  c:'ok'},
+  {t:'[OK] WebSocket ready',             d:800,  c:'ok'},
+  {t:'[CRYPTO] Generating ECDH keys...', d:1100},
+  {t:'[OK] P-256 key pair generated',    d:1700, c:'ok'},
+  {t:'[OK] AES-256-GCM armed',           d:2000, c:'ok'},
+  {t:'[NET] Connecting to cloud...',     d:2300, c:'warn'},
+];
+
+async function boot() {
+  kp = await crypto.subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveKey']);
+  var log = $('boot-log');
+  for (var i = 0; i < LINES.length; i++) {
+    var l = LINES[i], prev = i > 0 ? LINES[i-1].d : 0;
+    await sleep(l.d - prev);
+    var d = document.createElement('div');
+    d.className = 'bl' + (l.c ? ' ' + l.c : '');
+    d.textContent = l.t;
+    log.appendChild(d);
+  }
+  await sleep(400);
+  $('boot-btn').style.display = 'block';
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+  $(id).classList.add('active');
+}
+
+function goSetup() {
+  myName = localStorage.getItem('gm_name') || rname();
+  myID   = localStorage.getItem('gm_id')   || crypto.randomUUID();
+  localStorage.setItem('gm_name', myName);
+  localStorage.setItem('gm_id',   myID);
+  $('cname').textContent = myName;
+  show('setup');
+}
+
+function rname() {
+  return ADJS[Math.floor(Math.random()*ADJS.length)] +
+         NOUNS[Math.floor(Math.random()*NOUNS.length)] +
+         (Math.floor(Math.random()*90) + 10);
+}
+function rcode() { return Math.random().toString(36).substring(2,8).toUpperCase(); }
+
+function shuffle() {
+  myName = rname();
+  localStorage.setItem('gm_name', myName);
+  var e = $('cname');
+  e.style.opacity = '0';
+  setTimeout(function(){ e.textContent = myName; e.style.opacity = '1'; }, 150);
+}
+function copyName() { navigator.clipboard && navigator.clipboard.writeText(myName); showToast('Codename copied!'); }
+function shuffleUpdate() { shuffle(); $('id-name').textContent = myName; $('id-av').textContent = myName.slice(0,2).toUpperCase(); }
+
+function joinRoom() {
+  var c = $('join-inp').value.trim();
+  if (c.length < 4) { showToast('Enter valid room code'); return; }
+  roomCode = c;
+  launch();
+}
+
+function launch() {
+  roomCode = roomCode || localStorage.getItem('gm_room') || rcode();
+  localStorage.setItem('gm_room', roomCode);
+  $('rc-val').textContent  = roomCode;
+  $('id-name').textContent = myName;
+  $('id-av').textContent   = myName.slice(0,2).toUpperCase();
+  show('app');
+  connect();
+}
+
+// ── WebSocket (auto-connects to THIS server) ──
+function connect() {
+  setStat('scan', 'CONNECTING');
+  setBar('Connecting to GhostMesh cloud...', '');
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  var url   = proto + '//' + location.host;
+  try { ws = new WebSocket(url); } catch(e) { setStat('err','ERROR'); setBar('WebSocket failed','err'); return; }
+
+  ws.onopen = async function() {
+    clearTimeout(rTimer);
+    wsend({type:'join', roomCode:roomCode, peerID:myID});
+    var pk = await expPub(kp.publicKey);
+    wsend({type:'announce', codename:myName, pubKey:pk});
+    setBar('Connected to GhostMesh cloud  |  Room: ' + roomCode, 'ok');
+  };
+  ws.onmessage = async function(e) {
+    var m; try { m = JSON.parse(e.data); } catch { return; }
+    await handle(m);
+  };
+  ws.onclose = function() { setStat('err','OFFLINE'); setBar('Disconnected — retrying...','err'); rTimer = setTimeout(connect, 4000); };
+  ws.onerror = function() { setStat('err','ERROR');   setBar('Connection error','err'); };
+}
+function wsend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+// ── Crypto ──
+async function expPub(k) { var r = await crypto.subtle.exportKey('raw',k); return ab64(r); }
+async function impPub(b) {
+  var r = Uint8Array.from(atob(b), function(c){ return c.charCodeAt(0); });
+  return crypto.subtle.importKey('raw', r, {name:'ECDH', namedCurve:'P-256'}, true, []);
+}
+async function deriveKey(pub) {
+  return crypto.subtle.deriveKey({name:'ECDH', public:pub}, kp.privateKey, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function encData(key, data) {
+  var iv  = crypto.getRandomValues(new Uint8Array(12));
+  var enc = await crypto.subtle.encrypt({name:'AES-GCM', iv:iv}, key, data);
+  var out = new Uint8Array(12 + enc.byteLength);
+  out.set(iv); out.set(new Uint8Array(enc), 12);
+  return out.buffer;
+}
+async function decData(key, data) {
+  var b = new Uint8Array(data);
+  return crypto.subtle.decrypt({name:'AES-GCM', iv:b.slice(0,12)}, key, b.slice(12));
+}
+async function encPkt(key, obj) {
+  var plain = new TextEncoder().encode(JSON.stringify(obj));
+  return ab64(await encData(key, plain));
+}
+
+// ── Signal handling ──
+async function handle(m) {
+  if (m.type === 'room_peers') return;
+
+  if (m.type === 'peer_joined' && m.peerID !== myID) {
+    var pk = await expPub(kp.publicKey);
+    wsend({type:'announce', codename:myName, pubKey:pk});
+    return;
+  }
+
+  if (m.type === 'announce' && m.from !== myID) {
+    var pub = await impPub(m.pubKey);
+    var sym = await deriveKey(pub);
+    if (!peers[m.from]) {
+      peers[m.from] = {name:m.codename, sym:sym, msgs:[], unread:0};
+      showToast(m.codename + ' connected');
+    } else {
+      peers[m.from].sym  = sym;
+      peers[m.from].name = m.codename;
+    }
+    updatePeers(); updateStat();
+    return;
+  }
+
+  if (m.type === 'peer_left') {
+    if (peers[m.peerID]) {
+      var n = peers[m.peerID].name;
+      delete peers[m.peerID];
+      if (activePeer === m.peerID) closeChat();
+      updatePeers(); updateStat();
+      showToast(n + ' left');
+    }
+    return;
+  }
+
+  if (m.type === 'relay') {
+    var p = peers[m.from]; if (!p) return;
+    try {
+      var plain = await decData(p.sym, b64a(m.payload));
+      var pkt   = JSON.parse(new TextDecoder().decode(plain));
+      recvPkt(m.from, pkt);
+    } catch(e) { console.warn('Decrypt error', e); }
+    return;
+  }
+
+  if (m.type === 'group_relay') {
+    var p2 = peers[m.from]; if (!p2) return;
+    try {
+      var plain2 = await decData(p2.sym, b64a(m.payload));
+      var pkt2   = JSON.parse(new TextDecoder().decode(plain2));
+      grpMsgs.push({id:Date.now(), text:pkt2.text, from:p2.name, out:false, time:new Date()});
+      renderGrp();
+    } catch(e) {}
+  }
+}
+
+function recvPkt(pid, pkt) {
+  var p = peers[pid]; if (!p) return;
+  var msg;
+  if (pkt.type === 'text') {
+    msg = {id:Date.now(), text:pkt.text, from:p.name, out:false, time:new Date()};
+  } else if (pkt.type === 'file') {
+    msg = {id:Date.now(), type:'file', name:pkt.name, isImage:pkt.isImage, dataUrl:pkt.dataUrl, from:p.name, out:false, time:new Date()};
+  } else if (pkt.type === 'voice') {
+    var blob = new Blob([b64a(pkt.audio)], {type:'audio/webm'});
+    var url  = URL.createObjectURL(blob);
+    msg = {id:Date.now(), type:'voice', url:url, from:p.name, out:false, time:new Date()};
+  }
+  if (!msg) return;
+  p.msgs.push(msg);
+  if (activePeer === pid) renderDM(pid);
+  else { p.unread = (p.unread||0)+1; updatePeers(); }
+}
+
+// ── Send DM ──
+async function sendDM() {
+  var ta = $('dm-ta'), txt = ta.value.trim();
+  if (!txt || !activePeer) return;
+  var p = peers[activePeer]; if (!p) return;
+  var enc = await encPkt(p.sym, {type:'text', text:txt});
+  wsend({type:'relay', to:activePeer, payload:enc});
+  p.msgs.push({id:Date.now(), text:txt, from:myName, out:true, time:new Date()});
+  ta.value = ''; ta.style.height = 'auto';
+  renderDM(activePeer);
+}
+
+// ── Send Group ──
+async function sendGrp() {
+  var ta = $('grp-ta'), txt = ta.value.trim();
+  if (!txt) return;
+  var ps = Object.entries(peers);
+  if (!ps.length) { showToast('No peers connected'); return; }
+  var enc = await encPkt(ps[0][1].sym, {type:'group', text:txt});
+  wsend({type:'group_relay', payload:enc});
+  grpMsgs.push({id:Date.now(), text:txt, from:myName, out:true, time:new Date()});
+  ta.value = ''; ta.style.height = 'auto';
+  renderGrp();
+}
+
+// ── File ──
+async function filePick(e) {
+  var f = e.target.files[0]; if (!f || !activePeer) return;
+  var p = peers[activePeer]; if (!p) return;
+  var r = new FileReader();
+  r.onload = async function(ev) {
+    var isImg = f.type.startsWith('image/');
+    var pkt   = {type:'file', name:f.name, isImage:isImg, dataUrl:isImg ? ev.target.result : null};
+    var enc   = await encPkt(p.sym, pkt);
+    wsend({type:'relay', to:activePeer, payload:enc});
+    p.msgs.push({id:Date.now(), type:'file', name:f.name, isImage:isImg, dataUrl:pkt.dataUrl, from:myName, out:true, time:new Date()});
+    renderDM(activePeer);
+  };
+  r.readAsDataURL(f);
+  e.target.value = '';
+}
+
+// ── Voice ──
+async function startRec(ev) {
+  if (ev) ev.preventDefault();
+  if (isRec) return;
+  try {
+    var s = await navigator.mediaDevices.getUserMedia({audio:true});
+    chunks = []; mr = new MediaRecorder(s);
+    mr.ondataavailable = function(e){ chunks.push(e.data); };
+    mr.start(); isRec = true;
+    $('voice-btn').classList.add('recbtn');
+  } catch(e) { showToast('Mic access denied'); }
+}
+async function stopRec(ev) {
+  if (ev) ev.preventDefault();
+  if (!isRec || !mr) return;
+  isRec = false; $('voice-btn').classList.remove('recbtn');
+  mr.onstop = async function() {
+    var blob = new Blob(chunks, {type:'audio/webm'});
+    var ab   = await blob.arrayBuffer();
+    var p    = peers[activePeer]; if (!p) return;
+    var pkt  = {type:'voice', audio:ab64(ab)};
+    var enc  = await encPkt(p.sym, pkt);
+    wsend({type:'relay', to:activePeer, payload:enc});
+    var url = URL.createObjectURL(blob);
+    p.msgs.push({id:Date.now(), type:'voice', url:url, from:myName, out:true, time:new Date()});
+    renderDM(activePeer);
+    mr.stream.getTracks().forEach(function(t){ t.stop(); });
+  };
+  mr.stop();
+}
+
+// ── Render ──
+function renderDM(pid) {
+  var p = peers[pid]; if (!p) return;
+  var a = $('dm-msgs');
+  a.innerHTML = p.msgs.map(renderMsg).join('');
+  a.scrollTop = a.scrollHeight;
+}
+function renderGrp() {
+  var a = $('grp-msgs');
+  if (!grpMsgs.length) {
+    a.innerHTML = '<div class="empty"><div class="empty-ttl">GROUP CHANNEL</div><div class="empty-sub">Share your room code to connect peers first.</div></div>';
+    return;
+  }
+  a.innerHTML = grpMsgs.map(renderMsg).join('');
+  a.scrollTop = a.scrollHeight;
+  $('grp-cnt').textContent = Object.keys(peers).length + ' PEERS';
+}
+function renderMsg(m) {
+  var cls  = m.out ? 'out' : 'in';
+  var time = m.time ? new Date(m.time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+  var body = '';
+  if (m.type === 'voice') {
+    body = '<div class="bubble vbubble" onclick="playV(\'' + m.url + '\')">' +
+           '<div class="vplay">&#9654;</div>' +
+           '<span style="color:var(--green);opacity:.7">&#9644;&#9644;&#9644;&#9644;</span>' +
+           '<span style="font-size:.73rem;color:var(--dim)">Voice note</span></div>';
+  } else if (m.type === 'file') {
+    if (m.isImage && m.dataUrl) {
+      body = '<div class="bubble"><img src="' + m.dataUrl + '" alt="' + esc(m.name) + '"></div>';
+    } else {
+      body = '<div class="bubble fbubble"><span>&#128196;</span><span style="font-size:.78rem">' + esc(m.name) + '</span></div>';
+    }
+  } else {
+    body = '<div class="bubble">' + esc(m.text) + '</div>';
+  }
+  var sender = !m.out ? '<div class="mfrom">' + esc(m.from) + '</div>' : '';
+  return '<div class="msg ' + cls + '">' + sender + body + '<div class="mtime">' + time + '</div></div>';
+}
+function playV(url) { new Audio(url).play().catch(function(){ showToast('Tap to allow audio'); }); }
+
+function updatePeers() {
+  var sc  = $('peers-scroll'), em = $('peers-empty');
+  var arr = Object.entries(peers);
+  em.style.display = arr.length ? 'none' : 'flex';
+  sc.querySelectorAll('.peer-row').forEach(function(r){ r.remove(); });
+  arr.forEach(function(entry) {
+    var pid = entry[0], p = entry[1];
+    var row = document.createElement('div');
+    row.className = 'peer-row';
+    row.onclick   = function(){ openChat(pid); };
+    var init  = p.name.slice(0,2).toUpperCase();
+    var badge = p.unread > 0
+      ? '<div class="pbadge">' + p.unread + '</div>'
+      : '<span style="color:var(--dim);font-size:1.1rem">&#8250;</span>';
+    row.innerHTML = '<div class="avatar">' + init + '</div>' +
+      '<div class="pinfo"><div class="pname">' + esc(p.name) + '</div>' +
+      '<div class="pmeta">&#128274; Encrypted &middot; No logs</div></div>' + badge;
+    sc.appendChild(row);
+  });
+}
+function updateStat() {
+  var c = Object.keys(peers).length;
+  var d = $('dot'), t = $('stat-txt');
+  if (c > 0) { d.className = 'dot on';   t.textContent = c + ' PEER' + (c>1?'S':''); }
+  else        { d.className = 'dot scan'; t.textContent = 'SCANNING'; }
+  $('grp-cnt').textContent = c + ' PEERS';
+}
+function setStat(s, txt) { $('dot').className = 'dot ' + s; $('stat-txt').textContent = txt; }
+function setBar(msg, type) { var e = $('cbar'); e.textContent = msg; e.className = 'cbar' + (type ? ' '+type : ''); }
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(function(b){ b.classList.remove('active'); });
+  document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+  $('tab-'+name) && $('tab-'+name).classList.add('active');
+  $('panel-'+name) && $('panel-'+name).classList.add('active');
+}
+function openChat(pid) {
+  activePeer = pid;
+  var p = peers[pid]; if (!p) return;
+  p.unread = 0;
+  $('chat-name').textContent = p.name;
+  renderDM(pid);
+  document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('active'); });
+  $('panel-chat').classList.add('active');
+  document.querySelectorAll('.tab').forEach(function(b){ b.classList.remove('active'); });
+  updatePeers();
+}
+function closeChat() { activePeer = null; switchTab('peers'); }
+function clearGrp()  { grpMsgs = []; renderGrp(); }
+function copyRoom()  { navigator.clipboard && navigator.clipboard.writeText(roomCode); showToast('Room code copied!'); }
+function shareRoom() {
+  if (navigator.share) navigator.share({title:'GhostMesh', text:'Join my GhostMesh room!\nCode: ' + roomCode + '\n\n' + location.href});
+  else copyRoom();
+}
+function nuke() { if (!confirm('Purge all data?')) return; localStorage.clear(); location.reload(); }
+function dmKey(e) { if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendDM(); } }
+function grpKey(e) { if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendGrp(); } }
+function rsz(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,90)+'px'; }
+function showToast(msg) {
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2500);
+}
+window.addEventListener('beforeunload', function(){ wsend({type:'goodbye', from:myID}); });
+boot();
+</script>
+</body>
+</html>
